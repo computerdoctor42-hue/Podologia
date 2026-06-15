@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Historia Clínica Podológica Interactiva</title>
+    <style>
+        :root {
+            --primary: #2b6cb0;
+            --primary-hover: #2c5282;
+            --bg: #f7fafc;
+            --text: #2d3748;
+            --border: #cbd5e0;
+            --danger: #e53e3e;
+            --success: #38a169;
+            --disabled-bg: #edf2f7;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        h1, h2, h3 {
+            color: var(--primary);
+            text-align: center;
+            text-transform: uppercase;
+            margin-top: 20px;
+        }
+
+        h1 { border-bottom: 2px solid var(--primary); padding-bottom: 10px; margin-top: 0; }
+        h3 { text-align: left; background: #ebf8ff; padding: 8px; border-left: 4px solid var(--primary); font-size: 1.1rem; }
+
+        /* --- CONTROL DE BÚSQUEDA Y ACCIONES PRINCIPALES --- */
+        .barra-control {
+            display: flex;
+            gap: 15px;
+            background: #edf2f7;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            align-items: center;
+        }
+
+        .input-busqueda {
+            flex: 1;
+            padding: 8px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            font-size: 1rem;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-hover); }
+        .btn-success { background: var(--success); color: white; }
+        .btn-success:hover { background: #2f855a; }
+
+        /* --- SECCIÓN DATOS PACIENTE (ESTÁTICA) --- */
+        .grid-datos-estaticos {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 25px;
+            background: #f7fafc;
+            padding: 15px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+        }
+
+        .dato-bloque {
+            display: flex;
+            flex-direction: column;
+        }
+        .dato-bloque span class="label" { font-size: 0.85rem; font-weight: bold; color: #4a5568; margin-bottom: 3px; }
+        .dato-bloque span class="valor" { font-size: 1rem; background: #fff; padding: 6px; border: 1px solid #e2e8f0; border-radius: 4px; min-height: 20px; }
+
+        /* --- CAPA DE BLOQUEO / ESTADO DESHABILITADO --- */
+        .seccion-bloqueable {
+            opacity: 0.4;
+            pointer-events: none;
+            user-select: none;
+            transition: opacity 0.3s ease;
+        }
+        .seccion-bloqueable.activa {
+            opacity: 1;
+            pointer-events: auto;
+            user-select: auto;
+        }
+
+        /* --- VENTANA MODAL (REGISTRO / EDICIÓN) --- */
+        .modal {
+            display: none; 
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background: white;
+            padding: 25px;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 700px;
+            max-height: 85vh;
+            overflow-y: auto;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+        .close-modal { font-size: 1.5rem; cursor: pointer; color: #a0aec0; }
+        .close-modal:hover { color: var(--danger); }
+
+        /* Estilos de formulario base */
+        .grid-formulario {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+        }
+        .form-group { display: flex; flex-direction: column; }
+        .form-group.wide { grid-column: span 2; }
+        label { font-weight: bold; margin-bottom: 4px; font-size: 0.85rem; }
+        input[type="text"], input[type="number"], textarea { padding: 8px; border: 1px solid var(--border); border-radius: 4px; }
+
+        /* Matriz de Exploración y Tablas */
+        .antecedentes-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 10px;
+            background: #fffaf0;
+            padding: 15px;
+            border: 1px solid #feebc8;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+        .checkbox-group { display: flex; align-items: center; gap: 6px; font-size: 0.9rem; }
+        .exploracion-columnas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 25px; }
+        @media (max-width: 900px) { .exploracion-columnas { grid-template-columns: 1fr; } }
+
+        table { width: 100%; border-collapse: collapse; margin-bottom: 20px; background: #fff; }
+        th, td { border: 1px solid var(--border); padding: 6px 8px; font-size: 0.85rem; }
+        th { background-color: #edf2f7; color: #1a202c; text-align: center; }
+        .sub-titulo-tabla { background-color: #f7fafc; font-weight: bold; color: var(--primary); }
+        td:nth-child(2), td:nth-child(3) { text-align: center; width: 35px; }
+        .td-input { width: 90%; padding: 3px; border: 1px solid #cbd5e0; border-radius: 3px; }
+
+        /* Canvas interactivo */
+        .canvas-seccion { display: flex; flex-direction: column; align-items: center; gap: 10px; background: #f7fafc; padding: 20px; border: 1px dashed var(--border); border-radius: 6px; margin-bottom: 15px; }
+        .mapa-contenedor { position: relative; width: 750px; height: 300px; background-color: #ffffff; border: 2px solid var(--border); border-radius: 4px; overflow: hidden; }
+        .imagen-pies-original { position: absolute; top: 0; left: 0; width: 750px; height: 300px; object-fit: contain; pointer-events: none; user-select: none; }
+        canvas { position: absolute; top: 0; left: 0; background: transparent; cursor: crosshair; touch-action: none; }
+        
+        .btn-limpiar { padding: 6px 15px; background-color: #edf2f7; color: #4a5568; border: 1px solid var(--border); border-radius: 4px; cursor: pointer; }
+        .btn-limpiar:hover { background-color: #e2e8f0; color: var(--danger); }
+        .btn-guardar { display: block; width: 100%; max-width: 350px; margin: 30px auto 0; padding: 12px; background-color: var(--primary); color: white; border: none; border-radius: 5px; font-size: 1.1rem; font-weight: bold; cursor: pointer; }
+        .btn-guardar:hover { background-color: var(--primary-hover); }
+        
+        /* Estado vacío del visor */
+        .aviso-vacio { text-align: center; color: #a0aec0; padding: 20px; font-style: italic; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Historia Clínica Podológica</h1>
+    
+    <div class="barra-control">
+        <input type="text" id="busquedaPaciente" class="input-busqueda" placeholder="Buscar paciente por nombre o cédula...">
+        <button class="btn btn-primary" onclick="buscarPaciente()">🔎 Buscar</button>
+        <button class="btn btn-success" onclick="abrirModalRegistro()">➕ Registrar Nuevo Paciente</button>
+    </div>
+
+    <section>
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h3>Ficha del Paciente (Visualización)</h3>
+            <button class="btn btn-primary" id="btnEditarPaciente" style="font-size:0.8rem; padding: 4px 10px; display:none;" onclick="abrirModalEdicion()">✏️ Modificar Datos</button>
+        </div>
+        <div class="grid-datos-estaticos" id="visorDatosPaciente">
+            <div class="aviso-vacio" style="grid-column: 1 / -1;">Ningún paciente seleccionado. Busque un paciente o registre uno nuevo para comenzar la exploración física.</div>
+        </div>
+    </section>
+
+    <hr style="border: 0; border-top: 1px solid var(--border); margin: 30px 0;">
+
+    <div id="seccionConsultaMedica" class="seccion-bloqueable">
+        
+        <section>
+            <h3>Exploración Física</h3>
+            <div class="exploracion-columnas">
+                
+                <div>
+                    <table data-seccion="examen_dermatol">
+                        <thead><tr><th>EXAMEN DERMATOL</th><th>D</th><th>I</th></tr></thead>
+                        <tbody>
+                            <tr><td>Anhidrosis</td><td><input type="checkbox" data-campo="anhidrosis" data-lado="D"></td><td><input type="checkbox" data-campo="anhidrosis" data-lado="I"></td></tr>
+                            <tr><td>Hiperhidrosis</td><td><input type="checkbox" data-campo="hiperhidrosis" data-lado="D"></td><td><input type="checkbox" data-campo="hiperhidrosis" data-lado="I"></td></tr>
+                            <tr><td>Bromohidrosis</td><td><input type="checkbox" data-campo="bromohidrosis" data-lado="D"></td><td><input type="checkbox" data-campo="bromohidrosis" data-lado="I"></td></tr>
+                            <tr><td>Epidermofitosis</td><td><input type="checkbox" data-campo="epidermofitosis" data-lado="D"></td><td><input type="checkbox" data-campo="epidermofitosis" data-lado="I"></td></tr>
+                            <tr><td>Úlceras</td><td><input type="checkbox" data-campo="ulceras" data-lado="D"></td><td><input type="checkbox" data-campo="ulceras" data-lado="I"></td></tr>
+                            <tr><td>Grietas</td><td><input type="checkbox" data-campo="grietas" data-lado="D"></td><td><input type="checkbox" data-campo="grietas" data-lado="I"></td></tr>
+                            <tr class="sub-titulo-tabla"><td colspan="3">ONICOPATIAS</td></tr>
+                            <tr><td>Onicomicosis</td><td><input type="checkbox" data-campo="onicomicosis" data-lado="D"></td><td><input type="checkbox" data-campo="onicomicosis" data-lado="I"></td></tr>
+                            <tr><td>Onicogrifosis</td><td><input type="checkbox" data-campo="onicogrifosis" data-lado="D"></td><td><input type="checkbox" data-campo="onicogrifosis" data-lado="I"></td></tr>
+                            <tr><td>Onicocriptosis</td><td><input type="checkbox" data-campo="onicocriptosis" data-lado="D"></td><td><input type="checkbox" data-campo="onicocriptosis" data-lado="I"></td></tr>
+                            <tr><td>Verruga plantar</td><td><input type="checkbox" data-campo="verruga_plantar" data-lado="D"></td><td><input type="checkbox" data-campo="verruga_plantar" data-lado="I"></td></tr>
+                            <tr><td>Nevos</td><td><input type="checkbox" data-campo="nevos" data-lado="D"></td><td><input type="checkbox" data-campo="nevos" data-lado="I"></td></tr>
+                            <tr><td>LEPS</td><td><input type="checkbox" data-campo="leps" data-lado="D"></td><td><input type="checkbox" data-campo="leps" data-lado="I"></td></tr>
+                            <tr><td>OTRAS:</td><td colspan="2"><input type="text" class="td-input" id="dermatol_otras"></td></tr>
+                        </tbody>
+                    </table>
+
+                    <table data-seccion="examen_ortopedico">
+                        <thead><tr><th>EXAMEN ORTOPÉDICO</th><th>D</th><th>I</th></tr></thead>
+                        <tbody>
+                            <tr><td>Pie Plano</td><td><input type="checkbox" data-campo="pie_plano" data-lado="D"></td><td><input type="checkbox" data-campo="pie_plano" data-lado="I"></td></tr>
+                            <tr><td>Pie Cavo</td><td><input type="checkbox" data-campo="pie_cavo" data-lado="D"></td><td><input type="checkbox" data-campo="pie_cavo" data-lado="I"></td></tr>
+                            <tr><td>Pie Valgo</td><td><input type="checkbox" data-campo="pie_valgo" data-lado="D"></td><td><input type="checkbox" data-campo="pie_valgo" data-lado="I"></td></tr>
+                            <tr><td>Pie Equino</td><td><input type="checkbox" data-campo="pie_equino" data-lado="D"></td><td><input type="checkbox" data-campo="pie_equino" data-lado="I"></td></tr>
+                            <tr><td>Pie Talus</td><td><input type="checkbox" data-campo="pie_talus" data-lado="D"></td><td><input type="checkbox" data-campo="pie_talus" data-lado="I"></td></tr>
+                            <tr class="sub-titulo-tabla"><td colspan="3">• DACTILOPATIAS</td></tr>
+                            <tr><td>Sindactilia</td><td><input type="checkbox" data-campo="sindactilia" data-lado="D"></td><td><input type="checkbox" data-campo="sindactilia" data-lado="I"></td></tr>
+                            <tr><td>Polidactilia</td><td><input type="checkbox" data-campo="polidactilia" data-lado="D"></td><td><input type="checkbox" data-campo="polidactilia" data-lado="I"></td></tr>
+                            <tr><td>Dedo en Garra</td><td><input type="checkbox" data-campo="dedo_garra" data-lado="D"></td><td><input type="checkbox" data-campo="dedo_garra" data-lado="I"></td></tr>
+                            <tr><td>Dedo en Martillo</td><td><input type="checkbox" data-campo="dedo_martillo" data-lado="D"></td><td><input type="checkbox" data-campo="dedo_martillo" data-lado="I"></td></tr>
+                            <tr><td>Dedo en Maso</td><td><input type="checkbox" data-campo="dedo_maso" data-lado="D"></td><td><input type="checkbox" data-campo="dedo_maso" data-lado="I"></td></tr>
+                            <tr><td>Espolón Calcáneo</td><td><input type="checkbox" data-campo="espolon_calcaneo" data-lado="D"></td><td><input type="checkbox" data-campo="espolon_calcaneo" data-lado="I"></td></tr>
+                            <tr><td>Exóstosis Post Superior</td><td><input type="checkbox" data-campo="exostosis_post_sup" data-lado="D"></td><td><input type="checkbox" data-campo="exostosis_post_sup" data-lado="I"></td></tr>
+                            <tr><td>Exóstosis Post Inferior</td><td><input type="checkbox" data-campo="exostosis_post_inf" data-lado="D"></td><td><input type="checkbox" data-campo="exostosis_post_inf" data-lado="I"></td></tr>
+                            <tr><td>Quinto dedo varo</td><td><input type="checkbox" data-campo="quinto_dedo_varo" data-lado="D"></td><td><input type="checkbox" data-campo="quinto_dedo_varo" data-lado="I"></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div>
+                    <table data-seccion="dactilopatias_col2">
+                        <thead><tr><th>Dactilopatias (Cont.)</th><th>D</th><th>I</th></tr></thead>
+                        <tbody>
+                            <tr><td>Dedo Supraductos</td><td><input type="checkbox" data-campo="dedo_supraductos" data-lado="D"></td><td><input type="checkbox" data-campo="dedo_supraductos" data-lado="I"></td></tr>
+                            <tr><td>Dedo Infraductus</td><td><input type="checkbox" data-campo="dedo_infraductus" data-lado="D"></td><td><input type="checkbox" data-campo="dedo_infraductus" data-lado="I"></td></tr>
+                            <tr><td>Hallux Valgus</td><td><input type="checkbox" data-campo="hallux_valgus" data-lado="D"></td><td><input type="checkbox" data-campo="hallux_valgus" data-lado="I"></td></tr>
+                            <tr><td>Hallux Varus</td><td><input type="checkbox" data-campo="hallux_varus" data-lado="D"></td><td><input type="checkbox" data-campo="hallux_varus" data-lado="I"></td></tr>
+                            <tr><td>Hallux Separatus</td><td><input type="checkbox" data-campo="hallux_separatus" data-lado="D"></td><td><input type="checkbox" data-campo="hallux_separatus" data-lado="I"></td></tr>
+                            <tr><td>Hallux Rígidus</td><td><input type="checkbox" data-campo="hallux_rigidus" data-lado="D"></td><td><input type="checkbox" data-campo="hallux_rigidus" data-lado="I"></td></tr>
+                            <tr><td>Hallux Flexus</td><td><input type="checkbox" data-campo="hallux_flexus" data-lado="D"></td><td><input type="checkbox" data-campo="hallux_flexus" data-lado="I"></td></tr>
+                            <tr><td>OTRAS:</td><td colspan="2"><input type="text" class="td-input" id="dactilo_otras"></td></tr>
+                        </tbody>
+                    </table>
+
+                    <table data-seccion="examen_neurologico">
+                        <thead><tr><th>EXAMEN NEUROLÓGICO</th><th>D</th><th>I</th></tr></thead>
+                        <tbody>
+                            <tr><td>Reflejo Aquileano</td><td><input type="checkbox" data-campo="reflejo_aquileano" data-lado="D"></td><td><input type="checkbox" data-campo="reflejo_aquileano" data-lado="I"></td></tr>
+                            <tr><td>Reflejo Rotuliano</td><td><input type="checkbox" data-campo="reflejo_rotuliano" data-lado="D"></td><td><input type="checkbox" data-campo="reflejo_rotuliano" data-lado="I"></td></tr>
+                            <tr><td>Anestesia</td><td><input type="checkbox" data-campo="anestesia" data-lado="D"></td><td><input type="checkbox" data-campo="anestesia" data-lado="I"></td></tr>
+                            <tr><td>Parestesia</td><td><input type="checkbox" data-campo="parestesia" data-lado="D"></td><td><input type="checkbox" data-campo="parestesia" data-lado="I"></td></tr>
+                            <tr><td>Hipoestésia</td><td><input type="checkbox" data-campo="hipoestesia" data-lado="D"></td><td><input type="checkbox" data-campo="hipoestesia" data-lado="I"></td></tr>
+                            <tr><td>OTRAS:</td><td colspan="2"><input type="text" class="td-input" id="neuro_otras"></td></tr>
+                        </tbody>
+                    </table>
+
+                    <table data-seccion="examen_angiol">
+                        <thead><tr><th>EXAMEN ANGIOL</th><th>D</th><th>I</th></tr></thead>
+                        <tbody>
+                            <tr><td>Insuf Arterial Crónica</td><td><input type="checkbox" data-campo="insuf_arterial_cronica" data-lado="D"></td><td><input type="checkbox" data-campo="insuf_arterial_cronica" data-lado="I"></td></tr>
+                            <tr><td>Insuf Arterial Aguda</td><td><input type="checkbox" data-campo="insuf_arterial_aguda" data-lado="D"></td><td><input type="checkbox" data-campo="insuf_arterial_aguda" data-lado="I"></td></tr>
+                            <tr><td>Várices</td><td><input type="checkbox" data-campo="varices" data-lado="D"></td><td><input type="checkbox" data-campo="varices" data-lado="I"></td></tr>
+                            <tr><td>Microvárices</td><td><input type="checkbox" data-campo="microvarices" data-lado="D"></td><td><input type="checkbox" data-campo="microvarices" data-lado="I"></td></tr>
+                            <tr><td>Linfangitis</td><td><input type="checkbox" data-campo="linfangitis" data-lado="D"></td><td><input type="checkbox" data-campo="linfangitis" data-lado="I"></td></tr>
+                            <tr><td>Linfedema</td><td><input type="checkbox" data-campo="linfedema" data-lado="D"></td><td><input type="checkbox" data-campo="linfedema" data-lado="I"></td></tr>
+                            <tr><td>Mal Perf Plantar</td><td><input type="checkbox" data-campo="mal_perf_plantar" data-lado="D"></td><td><input type="checkbox" data-campo="mal_perf_plantar" data-lado="I"></td></tr>
+                            <tr><td>Flebitis</td><td><input type="checkbox" data-campo="flebitis" data-lado="D"></td><td><input type="checkbox" data-campo="flebitis" data-lado="I"></td></tr>
+                            <tr class="sub-titulo-tabla"><td colspan="3">• PULSOS</td></tr>
+                            <tr><td>Pedio</td><td><input type="checkbox" data-campo="pulso_pedio" data-lado="D"></td><td><input type="checkbox" data-campo="pulso_pedio" data-lado="I"></td></tr>
+                            <tr><td>Tibial Posterior</td><td><input type="checkbox" data-campo="pulso_tibial" data-lado="D"></td><td><input type="checkbox" data-campo="pulso_tibial" data-lado="I"></td></tr>
+                            <tr><td>Poplíteo</td><td><input type="checkbox" data-campo="pulso_popliteo" data-lado="D"></td><td><input type="checkbox" data-campo="pulso_popliteo" data-lado="I"></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div>
+                    <table>
+                        <thead><tr><th>Pulsos (Cont.) / Detalles</th><th>D</th><th>I</th></tr></thead>
+                        <tbody>
+                            <tr><td>Femoral</td><td><input type="checkbox" data-campo="pulso_femoral" data-lado="D"></td><td><input type="checkbox" data-campo="pulso_femoral" data-lado="I"></td></tr>
+                            <tr class="sub-titulo-tabla"><td colspan="3">• TIPO DE PULSO</td></tr>
+                            <tr><td>Fuerte Lento</td><td><input type="checkbox" data-campo="pulso_fuerte_lento" data-lado="D"></td><td><input type="checkbox" data-campo="pulso_fuerte_lento" data-lado="I"></td></tr>
+                            <tr><td>Fuerte Rápido</td><td><input type="checkbox" data-campo="pulso_fuerte_rapido" data-lado="D"></td><td><input type="checkbox" data-campo="pulso_fuerte_rapido" data-lado="I"></td></tr>
+                            <tr><td>Débil Lento</td><td><input type="checkbox" data-campo="pulso_debil_lento" data-lado="D"></td><td><input type="checkbox" data-campo="pulso_debil_lento" data-lado="I"></td></tr>
+                            <tr><td>Débil Rápido</td><td><input type="checkbox" data-campo="pulso_debil_rapido" data-lado="D"></td><td><input type="checkbox" data-campo="pulso_debil_rapido" data-lado="I"></td></tr>
+                            <tr class="sub-titulo-tabla"><td colspan="3">• VELLOSIDAD</td></tr>
+                            <tr><td>Normal</td><td><input type="checkbox" data-campo="vellosidad_normal" data-lado="D"></td><td><input type="checkbox" data-campo="vellosidad_normal" data-lado="I"></td></tr>
+                            <tr><td>disminuida</td><td><input type="checkbox" data-campo="vellosidad_disminuida" data-lado="D"></td><td><input type="checkbox" data-campo="vellosidad_disminuida" data-lado="I"></td></tr>
+                            <tr><td>Nula</td><td><input type="checkbox" data-campo="vellosidad_nula" data-lado="D"></td><td><input type="checkbox" data-campo="vellosidad_nula" data-lado="I"></td></tr>
+                            <tr><td>OTRAS.</td><td colspan="2"><input type="text" class="td-input" id="vello_otras"></td></tr>
+                        </tbody>
+                    </table>
+
+                    <table data-seccion="examen_podol">
+                        <thead><tr><th>EXAMEN PODOL</th><th>D</th><th>I</th></tr></thead>
+                        <tbody>
+                            <tr class="sub-titulo-tabla"><td colspan="3">H Sin NÚCLEO:</td></tr>
+                            <tr><td>H S N COMPL:</td><td><input type="checkbox" data-campo="h_sn_compl" data-lado="D"></td><td><input type="checkbox" data-campo="h_sn_compl" data-lado="I"></td></tr>
+                            <tr class="sub-titulo-tabla"><td colspan="3">H Con NÚCLEO:</td></tr>
+                            <tr><td>H C N COMPL:</td><td><input type="checkbox" data-campo="h_cn_compl" data-lado="D"></td><td><input type="checkbox" data-campo="h_cn_compl" data-lado="I"></td></tr>
+                            <tr class="sub-titulo-tabla"><td colspan="3">QUERATODERMIA:</td></tr>
+                            <tr><td>Marcas</td><td><input type="checkbox" data-campo="queratodermia" data-lado="D"></td><td><input type="checkbox" data-campo="queratodermia" data-lado="I"></td></tr>
+                            <tr><td>OTRAS:</td><td colspan="2"><input type="text" class="td-input" id="podol_otras"></td></tr>
+                        </tbody>
+                    </table>
+
+                    <table data-seccion="examen_ortopodol">
+                        <thead><tr><th>EXAMEN ORTOPODOL</th><th>D</th><th>I</th></tr></thead>
+                        <tbody>
+                            <tr class="sub-titulo-tabla"><td colspan="3">• FÓRMULA DIGITAL</td></tr>
+                            <tr><td>Cuadrado</td><td><input type="checkbox" data-campo="formula_cuadrado" data-lado="D"></td><td><input type="checkbox" data-campo="formula_cuadrado" data-lado="I"></td></tr>
+                            <tr><td>Egipcio</td><td><input type="checkbox" data-campo="formula_egipcio" data-lado="D"></td><td><input type="checkbox" data-campo="formula_egipcio" data-lado="I"></td></tr>
+                            <tr><td>Griego</td><td><input type="checkbox" data-campo="formula_griego" data-lado="D"></td><td><input type="checkbox" data-campo="formula_griego" data-lado="I"></td></tr>
+                            <tr class="sub-titulo-tabla"><td colspan="3">• TIPO DE MARCHA</td></tr>
+                            <tr><td>Normal</td><td><input type="checkbox" data-campo="marcha_normal" data-lado="D"></td><td><input type="checkbox" data-campo="marcha_normal" data-lado="I"></td></tr>
+                            <tr><td>Patológica</td><td><input type="checkbox" data-campo="marcha_patologica" data-lado="D"></td><td><input type="checkbox" data-campo="marcha_patologica" data-lado="I"></td></tr>
+                            <tr class="sub-titulo-tabla"><td colspan="3">• TIPO DE CALZADO</td></tr>
+                            <tr><td>Deportivo</td><td><input type="checkbox" data-campo="calzado_deportivo" data-lado="D"></td><td><input type="checkbox" data-campo="calzado_deportivo" data-lado="I"></td></tr>
+                            <tr><td>Alto</td><td><input type="checkbox" data-campo="calzado_alto" data-lado="D"></td><td><input type="checkbox" data-campo="calzado_alto" data-lado="I"></td></tr>
+                            <tr><td>Estrecho</td><td><input type="checkbox" data-campo="calzado_estrecho" data-lado="D"></td><td><input type="checkbox" data-campo="calzado_estrecho" data-lado="I"></td></tr>
+                            <tr><td>Punta Fina</td><td><input type="checkbox" data-campo="calzado_punta_fina" data-lado="D"></td><td><input type="checkbox" data-campo="calzado_punta_fina" data-lado="I"></td></tr>
+                            <tr><td>Botas</td><td><input type="checkbox" data-campo="calzado_botas" data-lado="D"></td><td><input type="checkbox" data-campo="calzado_botas" data-lado="I"></td></tr>
+                            <tr><td>Sandalias</td><td><input type="checkbox" data-campo="calzado_sandalias" data-lado="D"></td><td><input type="checkbox" data-campo="calzado_sandalias" data-lado="I"></td></tr>
+                            <tr class="sub-titulo-tabla"><td colspan="3">• DEFORMIDAD</td></tr>
+                            <tr><td>Varo del antepie</td><td><input type="checkbox" data-campo="def_varo_antepie" data-lado="D"></td><td><input type="checkbox" data-campo="def_varo_antepie" data-lado="I"></td></tr>
+                            <tr><td>Varo del talón</td><td><input type="checkbox" data-campo="def_varo_talon" data-lado="D"></td><td><input type="checkbox" data-campo="def_varo_talon" data-lado="I"></td></tr>
+                            <tr><td>Valgo del antepie</td><td><input type="checkbox" data-campo="def_valgo_antepie" data-lado="D"></td><td><input type="checkbox" data-campo="def_valgo_antepie" data-lado="I"></td></tr>
+                            <tr><td>Valgo del talón</td><td><input type="checkbox" data-campo="def_valgo_talon" data-lado="D"></td><td><input type="checkbox" data-campo="def_valgo_talon" data-lado="I"></td></tr>
+                            <tr><td>Equino</td><td><input type="checkbox" data-campo="def_equino" data-lado="D"></td><td><input type="checkbox" data-campo="def_equino" data-lado="I"></td></tr>
+                            <tr><td>Mecedora</td><td><input type="checkbox" data-campo="def_mecedora" data-lado="D"></td><td><input type="checkbox" data-campo="def_mecedora" data-lado="I"></td></tr>
+                            <tr><td>OTRAS:</td><td colspan="2"><input type="text" class="td-input" id="ortopodol_otras"></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section>
+            <h3>Exámenes Complementarios</h3>
+            <div class="antecedentes-container" id="seccion_complementarios">
+                <div class="checkbox-group"><input type="checkbox" id="comp_pedigrafia"><label>Pedigrafía</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="comp_podoscopia"><label>Podoscopía</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="comp_oscilometria"><label>Oscilometría</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="comp_pletismografia"><label>Pletismografía</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="comp_micologico"><label>Micológico</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="comp_bacteriologico"><label>Bacteriológico</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="comp_antibiograma"><label>Antibiograma</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="comp_radiologico"><label>Radiológico</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="comp_roetngnograma"><label>Roetngnograma</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="comp_glucemia"><label>Glucemia</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="comp_hemograma"><label>Hemograma</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="comp_coagulacion"><label>Coagulación</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="comp_anestesia"><label>Anestesia</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="comp_marcha"><label>Examen de Marcha</label></div>
+            </div>
+            <div class="grid-datos" style="margin-top: 15px;">
+                <div class="form-group full">
+                    <label>Otros Exámenes (Detalles):</label>
+                    <input type="text" style="width:98%;" id="comp_otros" placeholder="Escriba aquí si hay otros exámenes adicionales...">
+                </div>
+            </div>
+        </section>
+
+        <section>
+            <h3>Tratamiento, Evolución y Mapa de Lesiones</h3>
+            <div class="canvas-seccion">
+                <label style="font-size: 1rem; color: var(--primary); font-weight: bold; margin-bottom: 5px;">
+                    Mapa de Lesiones Clínicas Interactivo (Dorso y Planta):
+                </label>
+                <div class="mapa-contenedor">
+                    <img class="imagen-pies-original" src="image_198db5.png" alt="Siluetas de pies Dorso Planta">
+                    <canvas id="canvasLesiones" width="750" height="300"></canvas>
+                </div>
+                <button type="button" class="btn-limpiar" onclick="limpiarMapaLesiones()">Limpiar Trazos del Mapa</button>
+            </div>
+
+            <div class="form-group" style="margin-top:15px;">
+                <label>Notas del Mapa de Lesiones y Evolución:</label>
+                <textarea id="mapa_lesiones_text" rows="6" placeholder="Describa las lesiones referenciadas..."></textarea>
+            </div>
+        </section>
+
+        <button class="btn-guardar" onclick="guardarConsultaClinica()">Guardar Ficha de Consulta Médica</button>
+    </div>
+</div>
+
+<div id="modalPaciente" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2 id="modalTitulo" style="margin:0;">Registrar Paciente y Antecedentes</h2>
+            <span class="close-modal" onclick="cerrarModal()">&times;</span>
+        </div>
+        
+        <form id="formPaciente" onsubmit="guardarRegistroPaciente(event)">
+            <h3>Datos Personales</h3>
+            <div class="grid-formulario">
+                <div class="form-group wide"><label>Nombre Completo:</label><input type="text" id="p_nombre" required></div>
+                <div class="form-group"><label>Edad:</label><input type="number" id="p_edad" required></div>
+                <div class="form-group"><label>Sexo:</label><input type="text" id="p_sexo" required></div>
+                <div class="form-group wide"><label>Dirección:</label><input type="text" id="p_direccion"></div>
+                <div class="form-group"><label>Teléfono:</label><input type="text" id="p_telefono"></div>
+                <div class="form-group"><label>Ocupación:</label><input type="text" id="p_ocupacion"></div>
+                <div class="form-group"><label>Peso (kg):</label><input type="text" id="p_peso"></div>
+                <div class="form-group"><label>Talla (cm):</label><input type="text" id="p_talla"></div>
+                <div class="form-group"><label>Grupo Sanguíneo:</label><input type="text" id="p_grupo_sang"></div>
+            </div>
+
+            <h3>Antecedentes Patológicos</h3>
+            <div class="antecedentes-container">
+                <div class="checkbox-group"><input type="checkbox" id="p_ant_diabetes"><label>Diabetes</label></div>
+                <div class="form-group"><input type="text" id="p_ant_diabetes_tipo" placeholder="Tipo"></div>
+                <div class="checkbox-group"><input type="checkbox" id="p_ant_cardiopata"><label>Cardiópata</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="p_ant_hipertenso"><label>Hipertenso</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="p_ant_hipotenso"><label>Hipotenso</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="p_ant_epileptico"><label>Epiléptico</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="p_ant_asma"><label>Asma</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="p_ant_artritis"><label>Artritis</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="p_ant_artrosis"><label>Artrosis</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="p_ant_hemofilia"><label>Hemofilia</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="p_ant_tuberculosis"><label>Tuberculosis</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="p_ant_hepatitis"><label>Hepatitis</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="p_ant_sifilis"><label>Sífilis</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="p_ant_sida"><label>Sida</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="p_ant_lepra"><label>Lepra</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="p_ant_pie_diabetico"><label>Pie Diabético</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="p_ant_pie_sifilitico"><label>Pie Sifilítico</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="p_ant_pie_leproso"><label>Pie Leproso</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="p_ant_pie_sidoso"><label>Pie Sidoso</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="p_ant_pie_psoriasico"><label>Pie Psoriásico</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="p_ant_pie_artrosico"><label>Pie Artrósico</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="p_ant_pie_geriatrico"><label>Pie Geriátrico</label></div>
+                <div class="checkbox-group"><input type="checkbox" id="p_ant_pie_de_atleta"><label>Pie de Atleta</label></div>
+                <div class="form-group"><input type="text" id="p_ant_ta" placeholder="TA"></div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:12px;"><label>Alérgico a algún medicamento:</label><input type="text" id="p_ant_alergias"></div>
+            <div class="form-group" style="margin-bottom:12px;"><label>Tratamiento médico actual / ¿Cuál?:</label><input type="text" id="p_tratamiento_actual"></div>
+            <div class="form-group" style="margin-bottom:20px;"><label>Motivo de Consulta:</label><input type="text" id="p_motivo_consulta"></div>
+
+            <button type="submit" class="btn btn-success" style="width:100%; padding:10px;">💾 Guardar Cambios del Paciente</button>
+        </form>
+    </div>
+</div>
+
+<script>
+    // Memoria volátil temporal simulando base de datos local
+    let pacienteActivo = null;
+
+    // --- MANEJO DEL CANVAS ---
+    const canvas = document.getElementById('canvasLesiones');
+    const ctx = canvas.getContext('2d');
+    let dibujando = false;
+
+    ctx.strokeStyle = '#e53e3e';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    canvas.addEventListener('mousedown', (e) => { if(pacienteActivo) { dibujando = true; dibujar(e); } });
+    canvas.addEventListener('mousemove', dibujar);
+    canvas.addEventListener('mouseup', () => { dibujando = false; ctx.beginPath(); });
+    canvas.addEventListener('mouseleave', () => { dibujando = false; ctx.beginPath(); });
+    canvas.addEventListener('touchstart', (e) => { if(pacienteActivo) { dibujando = true; dibujarTouch(e); } }, { passive: false });
+    canvas.addEventListener('touchmove', (e) => { if(dibujando) { e.preventDefault(); dibujarTouch(e); } }, { passive: false });
+    canvas.addEventListener('touchend', () => { dibujando = false; ctx.beginPath(); });
+
+    function dibujar(e) {
+        if (!dibujando) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        ctx.lineTo(x, y); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y);
+    }
+
+    function dibujarTouch(e) {
+        if (!dibujando) return;
+        const rect = canvas.getBoundingClientRect();
+        const touch = e.touches[0];
+        ctx.lineTo(touch.clientX - rect.left, touch.clientY - rect.top); ctx.stroke(); ctx.beginPath(); ctx.moveTo(touch.clientX - rect.left, touch.clientY - rect.top);
+    }
+
+    function limpiarMapaLesiones() { ctx.clearRect(0, 0, canvas.width, canvas.height); }
+
+    // --- FLUJO DE MODALES ---
+    function abrirModalRegistro() {
+        document.getElementById('modalTitulo').innerText = "Registrar Nuevo Paciente";
+        document.getElementById('formPaciente').reset();
+        document.getElementById('modalPaciente').style.display = "flex";
+    }
+
+    function abrirModalEdicion() {
+        if(!pacienteActivo) return;
+        document.getElementById('modalTitulo').innerText = "Modificar Datos del Paciente";
+        
+        // Mapear datos estáticos de vuelta al formulario editable del Modal
+        document.getElementById('p_nombre').value = pacienteActivo.nombre;
+        document.getElementById('p_edad').value = pacienteActivo.edad;
+        document.getElementById('p_sexo').value = pacienteActivo.sexo;
+        document.getElementById('p_direccion').value = pacienteActivo.direccion;
+        document.getElementById('p_telefono').value = pacienteActivo.telefono;
+        document.getElementById('p_ocupacion').value = pacienteActivo.ocupacion;
+        document.getElementById('p_peso').value = pacienteActivo.peso;
+        document.getElementById('p_talla').value = pacienteActivo.talla;
+        document.getElementById('p_grupo_sang').value = pacienteActivo.grupo_sang;
+        
+        // Antecedentes
+        document.getElementById('p_ant_diabetes').checked = pacienteActivo.antecedentes.diabetes;
+        document.getElementById('p_ant_diabetes_tipo').value = pacienteActivo.antecedentes.diabetes_tipo;
+        document.getElementById('p_ant_cardiopata').checked = pacienteActivo.antecedentes.cardiopata;
+        document.getElementById('p_ant_hipertenso').checked = pacienteActivo.antecedentes.hipertenso;
+        document.getElementById('p_ant_hipotenso').checked = pacienteActivo.antecedentes.hipotenso;
+        document.getElementById('p_ant_epileptico').checked = pacienteActivo.antecedentes.epileptico;
+        document.getElementById('p_ant_asma').checked = pacienteActivo.antecedentes.asma;
+        document.getElementById('p_ant_artritis').checked = pacienteActivo.antecedentes.artritis;
+        document.getElementById('p_ant_artrosis').checked = pacienteActivo.antecedentes.artrosis;
+        document.getElementById('p_ant_hemofilia').checked = pacienteActivo.antecedentes.hemofilia;
+        document.getElementById('p_ant_tuberculosis').checked = pacienteActivo.antecedentes.tuberculosis;
+        document.getElementById('p_ant_hepatitis').checked = pacienteActivo.antecedentes.hepatitis;
+        document.getElementById('p_ant_sifilis').checked = pacienteActivo.antecedentes.sifilis;
+        document.getElementById('p_ant_sida').checked = pacienteActivo.antecedentes.sida;
+        document.getElementById('p_ant_lepra').checked = pacienteActivo.antecedentes.lepra;
+        document.getElementById('p_ant_pie_diabetico').checked = pacienteActivo.antecedentes.pie_diabetico;
+        document.getElementById('p_ant_pie_sifilitico').checked = pacienteActivo.antecedentes.pie_sifilitico;
+        document.getElementById('p_ant_pie_leproso').checked = pacienteActivo.antecedentes.pie_leproso;
+        document.getElementById('p_ant_pie_sidoso').checked = pacienteActivo.antecedentes.pie_sidoso;
+        document.getElementById('p_ant_pie_psoriasico').checked = pacienteActivo.antecedentes.pie_psoriasico;
+        document.getElementById('p_ant_pie_artrosico').checked = pacienteActivo.antecedentes.pie_artrosico;
+        document.getElementById('p_ant_pie_geriatrico').checked = pacienteActivo.antecedentes.pie_geriatrico;
+        document.getElementById('p_ant_pie_de_atleta').checked = pacienteActivo.antecedentes.pie_de_atleta;
+        document.getElementById('p_ant_ta').value = pacienteActivo.antecedentes.ta;
+        document.getElementById('p_ant_alergias').value = pacienteActivo.antecedentes.alergias;
+        document.getElementById('p_tratamiento_actual').value = pacienteActivo.antecedentes.tratamiento_actual;
+        document.getElementById('p_motivo_consulta').value = pacienteActivo.antecedentes.motivo_consulta;
+
+        document.getElementById('modalPaciente').style.display = "flex";
+    }
+
+    function cerrarModal() { document.getElementById('modalPaciente').style.display = "none"; }
+
+    // --- ACCIÓN: GUARDAR DATOS DEL PACIENTE (DESDE EL MODAL) ---
+    function guardarRegistroPaciente(e) {
+        e.preventDefault();
+
+        // Creamos la estructura del Objeto Paciente con su historial estático
+        pacienteActivo = {
+            nombre: document.getElementById('p_nombre').value,
+            edad: document.getElementById('p_edad').value,
+            sexo: document.getElementById('p_sexo').value,
+            direccion: document.getElementById('p_direccion').value,
+            telefono: document.getElementById('p_telefono').value,
+            ocupacion: document.getElementById('p_ocupacion').value,
+            peso: document.getElementById('p_peso').value,
+            talla: document.getElementById('p_talla').value,
+            grupo_sang: document.getElementById('p_grupo_sang').value,
+            antecedentes: {
+                diabetes: document.getElementById('p_ant_diabetes').checked,
+                diabetes_tipo: document.getElementById('p_ant_diabetes_tipo').value,
+                cardiopata: document.getElementById('p_ant_cardiopata').checked,
+                hipertenso: document.getElementById('p_ant_hipertenso').checked,
+                hipotenso: document.getElementById('p_ant_hipotenso').checked,
+                epileptico: document.getElementById('p_ant_epileptico').checked,
+                asma: document.getElementById('p_ant_asma').checked,
+                artritis: document.getElementById('p_ant_artritis').checked,
+                artrosis: document.getElementById('p_ant_artrosis').checked,
+                hemofilia: document.getElementById('p_ant_hemofilia').checked,
+                tuberculosis: document.getElementById('p_ant_tuberculosis').checked,
+                hepatitis: document.getElementById('p_ant_hepatitis').checked,
+                sifilis: document.getElementById('p_ant_sifilis').checked,
+                sida: document.getElementById('p_ant_sida').checked,
+                lepra: document.getElementById('p_ant_lepra').checked,
+                pie_diabetico: document.getElementById('p_ant_pie_diabetico').checked,
+                pie_sifilitico: document.getElementById('p_ant_pie_sifilitico').checked,
+                pie_leproso: document.getElementById('p_ant_pie_leproso').checked,
+                pie_sidoso: document.getElementById('p_ant_pie_sidoso').checked,
+                pie_psoriasico: document.getElementById('p_ant_pie_psoriasico').checked,
+                pie_artrosico: document.getElementById('p_ant_pie_artrosico').checked,
+                pie_geriatrico: document.getElementById('p_ant_pie_geriatrico').checked,
+                pie_de_atleta: document.getElementById('p_ant_pie_de_atleta').checked,
+                ta: document.getElementById('p_ant_ta').value,
+                alergias: document.getElementById('p_ant_alergias').value,
+                tratamiento_actual: document.getElementById('p_tratamiento_actual').value,
+                motivo_consulta: document.getElementById('p_motivo_consulta').value
+            }
+        };
+
+        cerrarModal();
+        renderizarDatosPacienteEstaticos();
+        desbloquearSeccionConsulta();
+    }
+
+    // --- ACCIÓN SIMULADA: BÚSQUEDA DE PACIENTE ---
+    function buscarPaciente() {
+        const query = document.getElementById('busquedaPaciente').value.trim();
+        if(!query) {
+            alert("Por favor ingrese un término de búsqueda.");
+            return;
+        }
+
+        // Mock/Simulación de hallazgo de paciente
+        pacienteActivo = {
+            nombre: query,
+            edad: "42", sexo: "M", direccion: "Av. Central 123", telefono: "099999999",
+            ocupacion: "Ingeniero", peso: "78 kg", talla: "175 cm", grupo_sang: "O+",
+            antecedentes: { diabetes: true, diabetes_tipo: "Tipo 2", cardiopata: false, hipertenso: true, hipotenso: false, epileptico: false, asma: false, artritis: false, artrosis: false, hemofilia: false, tuberculosis: false, hepatitis: false, sifilis: false, sida: false, lepra: false, pie_diabetico: false, pie_sifilitico: false, pie_leproso: false, pie_sidoso: false, pie_psoriasico: false, pie_artrosico: false, pie_geriatrico: false, pie_de_atleta: true, ta: "120/80", allergies: "Ninguna", tratamiento_actual: "Metformina", motivo_consulta: "Control de rutina y callosidades" }
+        };
+
+        renderizarDatosPacienteEstaticos();
+        desbloquearSeccionConsulta();
+    }
+
+    // --- RENDERIZAR CUADROS ESTÁTICOS NO EDITABLES ---
+    function renderizarDatosPacienteEstaticos() {
+        const contenedor = document.getElementById('visorDatosPaciente');
+        document.getElementById('btnEditarPaciente').style.display = "block";
+
+        // Generar una lista de antecedentes en badges/texto plano que tenga activos
+        let listaAntecedentes = [];
+        for (const [key, value] of Object.entries(pacienteActivo.antecedentes)) {
+            if(value === true) {
+                let name = key.replace('pie_','pie ').replace('ant_','').toUpperCase();
+                if(key === 'diabetes' && pacienteActivo.antecedentes.diabetes_tipo) {
+                    name += ` (${pacienteActivo.antecedentes.diabetes_tipo})`;
+                }
+                listaAntecedentes.push(name);
+            }
+        }
+        let antecedentesStr = listaAntecedentes.length > 0 ? listaAntecedentes.join(', ') : "Ninguno";
+
+        contenedor.innerHTML = `
+            <div class="dato-bloque"><span class="label">Nombre Completo:</span><span class="valor">${pacienteActivo.nombre}</span></div>
+            <div class="dato-bloque"><span class="label">Edad:</span><span class="valor">${pacienteActivo.edad} años</span></div>
+            <div class="dato-bloque"><span class="label">Sexo:</span><span class="valor">${pacienteActivo.sexo}</span></div>
+            <div class="dato-bloque"><span class="label">Dirección:</span><span class="valor">${pacienteActivo.direccion || '-'}</span></div>
+            <div class="dato-bloque"><span class="label">Teléfono:</span><span class="valor">${pacienteActivo.telefono || '-'}</span></div>
+            <div class="dato-bloque"><span class="label">Ocupación:</span><span class="valor">${pacienteActivo.ocupacion || '-'}</span></div>
+            <div class="dato-bloque"><span class="label">Peso / Talla:</span><span class="valor">${pacienteActivo.peso || '-'} / ${pacienteActivo.talla || '-'}</span></div>
+            <div class="dato-bloque"><span class="label">Grupo Sanguíneo:</span><span class="valor">${pacienteActivo.grupo_sang || '-'}</span></div>
+            <div class="dato-bloque" style="grid-column: 1 / -1;"><span class="label">Antecedentes Clínicos Activos:</span><span class="valor" style="background:#fffaf0; border-color:#feebc8;">${antecedentesStr} (TA: ${pacienteActivo.antecedentes.ta || 'N/A'})</span></div>
+            <div class="dato-bloque" style="grid-column: 1 / -1;"><span class="label">Motivo de Consulta Inicial:</span><span class="valor">${pacienteActivo.antecedentes.motivo_consulta || '-'}</span></div>
+        `;
+    }
+
+    // --- HABILITAR SECCIONES DE CONSULTA ---
+    function desbloquearSeccionConsulta() {
+        document.getElementById('seccionConsultaMedica').classList.add('activa');
+    }
+
+    // --- ENVIAR CONSULTA PODOLÓGICA COMPLETA ---
+    function guardarConsultaClinica() {
+        const exploracionFisicaJson = {};
+        const checkboxesExploracion = document.querySelectorAll('.exploracion-columnas input[type="checkbox"]');
+        
+        checkboxesExploracion.forEach(chk => {
+            const campo = chk.getAttribute('data-campo');
+            const lado = chk.getAttribute('data-lado');
+            if(campo && lado){
+                if (!exploracionFisicaJson[campo]) { exploracionFisicaJson[campo] = { D: false, I: false }; }
+                exploracionFisicaJson[campo][lado] = chk.checked;
+            }
+        });
+
+        exploracionFisicaJson["texto_otras_dermatol"] = document.getElementById('dermatol_otras').value;
+        exploracionFisicaJson["texto_otras_dactilo"] = document.getElementById('dactilo_otras').value;
+        exploracionFisicaJson["texto_otras_neuro"] = document.getElementById('neuro_otras').value;
+        exploracionFisicaJson["texto_otras_vello"] = document.getElementById('vello_otras').value;
+        exploracionFisicaJson["texto_otras_podol"] = document.getElementById('podol_otras').value;
+        exploracionFisicaJson["texto_otras_ortopodol"] = document.getElementById('ortopodol_otras').value;
+
+        const examenesComplementarios = {
+            pedigrafia: document.getElementById('comp_pedigrafia').checked,
+            podoscopia: document.getElementById('comp_podoscopia').checked,
+            oscilometria: document.getElementById('comp_oscilometria').checked,
+            pletismografia: document.getElementById('comp_pletismografia').checked,
+            micologico: document.getElementById('comp_micologico').checked,
+            bacteriologico: document.getElementById('comp_bacteriologico').checked,
+            antibiograma: document.getElementById('comp_antibiograma').checked,
+            radiologico: document.getElementById('comp_radiologico').checked,
+            roetngnograma: document.getElementById('comp_roetngnograma').checked,
+            glucemia: document.getElementById('comp_glucemia').checked,
+            hemograma: document.getElementById('comp_hemograma').checked,
+            coagulacion: document.getElementById('comp_coagulacion').checked,
+            anestesia: document.getElementById('comp_anestesia').checked,
+            marcha: document.getElementById('comp_marcha').checked,
+            otros_detalles: document.getElementById('comp_otros').value
+        };
+
+        const paqueteFinal = {
+            paciente: pacienteActivo, // Incluye datos personales y antecedentes invariables
+            exploracionFisica: exploracionFisicaJson,
+            examenesComplementarios,
+            evolucion: {
+                mapa_lesiones_img: canvas.toDataURL('image/png'),
+                mapa_lesiones_text: document.getElementById('mapa_lesiones_text').value
+            }
+        };
+
+        console.log("=== EXPEDIENTE INTEGRADO ENVIADO A BASE DE DATOS ===");
+        console.log(JSON.stringify(paqueteFinal, null, 2));
+        alert("¡Consulta clínica del paciente '" + pacienteActivo.nombre + "' guardada con éxito!");
+    }
+</script>
+</body>
+</html>
